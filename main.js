@@ -213,15 +213,15 @@ function atomInputUpdate(userUpdate = false) {
 
     let inp = Elements.atomInput.value.toLowerCase()
         .split(/\n|\|/)
-        .map((s) => s.replaceAll(/[_ ]+/g, "_"))
+        .map((s) => s.replaceAll(/(^[_ ]+)|([_ ]+$)/g, "").replaceAll(/ +/g, " ").replaceAll(/_+/g, "_"))
         .map((s, i) => {
-            let r = /^_?\(_(?<q>-?\d+)_(?<r>-?\d+)_?$/g.exec(s);
+            let r = /^\( (?<q>-?\d+) (?<r>-?\d+)$/g.exec(s);
             if (r) {
                 let g = r.groups;
                 autobonds.push([i, -1, "line", BigInt(g.q), BigInt(g.r)]);
-                return s.replaceAll("_", " ");
+                return s;
             }
-            if (/^_?\)_?$/g.test(s)) {
+            if (s == ")") {
                 let j = autobonds.findLastIndex((v) => v[1] == -1 && v[2] == "line");
                 if (j != -1) {
                     autobonds[j][1] = i;
@@ -229,13 +229,13 @@ function atomInputUpdate(userUpdate = false) {
                 }
             }
 
-            r = /^_?\[_(?<q>-?\d+)_(?<r>-?\d+)_?$/g.exec(s);
+            r = /^\[ (?<q>-?\d+) (?<r>-?\d+)$/g.exec(s);
             if (r) {
                 let g = r.groups;
                 autobonds.push([i, -1, "spoke", BigInt(g.q), BigInt(g.r)]);
-                return s.replaceAll("_", " ");
+                return s;
             }
-            if (/^_?\]_?$/g.test(s)) {
+            if (s == "]") {
                 let j = autobonds.findLastIndex((v) => v[1] == -1 && v[2] == "spoke");
                 if (j != -1) {
                     autobonds[j][1] = i;
@@ -243,20 +243,26 @@ function atomInputUpdate(userUpdate = false) {
                 }
             }
 
-            r = /^_?(?:(?<namespace>[\s\S]*):)?(?<name>[\s\S]*)_(?<q>-?\d+)_(?<r>-?\d+)_?$/g.exec(s)
+            r = /^(?:(?<namespace>[\s\S]*):)?(?<name>[\s\S]*) (?<q>-?\d+) (?<r>-?\d+)$/g.exec(s)
             if (!r) {
-                return s.replaceAll("_", " ");
+                return s;
             }
             let g = r.groups;
             let namespace = g.namespace?.toLowerCase();
+            let [inferredNamespace, namespaceList] = inferNamespace(g.name);
             if (namespace == undefined) {
-                [namespace, namespaceList] = inferNamespace(g.name);
-                if (namespace == null) {
-                    if (namespaceList != null) {
-                        Elements.atomError.setError("The atom \"" + g.name + "\" is ambiguous, please prepend one of the following namespaces, followed by a colon (:)\n" + namespaceList.join("\n"));
+                if (inferredNamespace == null) {
+                    if (namespaceList == null) {
+                        Elements.atomError.setError(`The atom \"${g.name}\" is not catalogued, please check your spelling.`, false);
+                    } else {
+                        Elements.atomError.setError(`The atom \"${g.name}\" is ambiguous, please prepend one of the following namespaces, followed by a colon (:)\n${namespaceList.join("\n")}`, false);
                     }
-                    return s.replaceAll("_", " ");
+                    return s;
                 }
+                namespace = inferredNamespace;
+            } else if (!namespaceList.includes(namespace)) {
+                Elements.atomError.setError(`The atom \"${namespace}:${g.name}\" is not catalogued, please check your spelling.`, false);
+                return s;
             }
             return [namespace, g.name.toLowerCase(), BigInt(g.q), BigInt(g.r)];
         });
@@ -311,7 +317,7 @@ function inferNamespace(atomName) {
         return [null, nsl];
     }
 
-    return [nsl[0], null]
+    return [nsl[0], nsl]
 }
 
 function bondInputUpdate() {
@@ -455,29 +461,34 @@ function updateUI() {
 
     let errored = Elements.atomError.hasError || Elements.bondError.hasError;
     Elements.generateNameButton.disabled = !!(window.Worker) && errored;
-    Elements.exportPNGButton.disabled = errored;
-    Elements.exportSVGButton.disabled = errored;
+    let softErrored = errored && !(Elements.atomError.soft || Elements.bondError.soft)
+    Elements.exportPNGButton.disabled = softErrored;
+    Elements.exportSVGButton.disabled = softErrored;
 }
 
 function polymerValidation() {
     Globals.ghosts = false;
-    if (Globals.atomList.findIndex((a) => a.pos.q == 0n && a.pos.r == 0n) == -1) {
-        Elements.atomError.setError("There must be an atom in the center of the board.");
-        return;
+    if (Globals.atomList.length == 0) {
+        Elements.atomError.setError("You must have least 1 atom on the board.", false);
     }
+
 
     Globals.repeatAtomIndex = Globals.atomList.findIndex((a) => a.atomType == "repeat__opus_magnum");
     if (Globals.repeatAtomIndex == -1) {
         return;
     }
+    if (Globals.atomList.findIndex((a) => a.pos.q == 0n && a.pos.r == 0n) == -1) {
+        Elements.atomError.setError("For polymers, there must be an atom in the center of the board.", true);
+        return
+    }
     Globals.repeatOffset = Globals.atomList[Globals.repeatAtomIndex].pos.copy();
     const secondaryRepeatIndex = Globals.atomList.findIndex((a, i) => i > Globals.repeatAtomIndex && a.atomType == "`repeat__opus_magnum");
     if (secondaryRepeatIndex != -1) {
-        Elements.atomError.setError("You cannot have more than 1 repeat atom on the board.", secondaryRepeatIndex);
+        Elements.atomError.setError("You cannot have more than 1 repeat atom on the board.", false, secondaryRepeatIndex);
         return;
     }
     if (Globals.repeatOffset.q == 0n && Globals.repeatOffset.r == 0n) {
-        Elements.atomError.setError("The repeat atom may not lie on the center of the board.");
+        Elements.atomError.setError("For polymers, the repeat atom may not lie on the center of the board.", true);
         return;
     }
 
@@ -495,7 +506,7 @@ function polymerValidation() {
             const atomJ = Globals.atomList[j];
             let info = HexIndex.polymerCollision(atomI.pos, atomJ.pos, Globals.repeatOffset);
             if (info.collides) {
-                Elements.atomError.setError(`The atoms \"${atomI}\" and \"${atomJ}\" will overlap in the polymer.`, j);
+                Elements.atomError.setError(`The atoms \"${atomI}\" and \"${atomJ}\" will overlap in the polymer.`, false, j);
                 return;
             }
         }
@@ -509,7 +520,7 @@ function polymerValidation() {
             if (startInfo.collides) {
                 let endInfo = HexIndex.polymerCollision(bondI.end, bondJ.end, Globals.repeatOffset);
                 if (endInfo.collides && startInfo.deltaMonomer == endInfo.deltaMonomer) {
-                    Elements.bondError.setError(`The bonds \"${bondI}\" and \"${bondJ}\" will overlap in this polymer`, j);
+                    Elements.bondError.setError(`The bonds \"${bondI}\" and \"${bondJ}\" will overlap in this polymer`, false, j);
                     return;
                 }
             }
@@ -532,7 +543,7 @@ function polymerValidation() {
                     continue;
                 }
                 if ((HexIndex.polymerCollision(bond.start, Globals.atomList[j].pos, Globals.repeatOffset)).collides || (HexIndex.polymerCollision(bond.end, Globals.atomList[j].pos, Globals.repeatOffset)).collides) {
-                    Elements.bondError.setError("The bond \"" + bond + "\" connect atoms in later monomers.", i);
+                    Elements.bondError.setError("The bond \"" + bond + "\" connect atoms in later monomers.", true, i);
                     return;
                 }
             }
@@ -759,7 +770,9 @@ function startNameGenerator() {
         if (!Globals.misWorker) {
             Globals.misWorker = new Worker("moleculeIdentificationString.js");
             Globals.misWorker.onmessage = (m) => {
-                if (m.data instanceof Array) {
+                if (typeof(m.data) == "string" ) {
+                    updateLabel([m.data]);
+                } else if (m.data instanceof Array) {
                     updateLabel(m.data);
                 }
             };

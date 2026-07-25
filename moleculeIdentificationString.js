@@ -1,6 +1,7 @@
 let HexIndex;
 
 let MISGenerator = {
+    errorMsg: "",
     atoms: [],
     bonds: [],
     indexedBonds: [],
@@ -60,6 +61,7 @@ let MISGenerator = {
             }
             return { start, end };
         });
+        this.errorMsg = "";
         this.state = 0;
         this.treeGen = null;
         this.bestScore = null;
@@ -90,6 +92,7 @@ let MISGenerator = {
             // validate atoms and bonds are all connected
             if (this.indexedBonds.some((b) => b.start == undefined || b.end == undefined)) {
                 this.state = -1;
+                this.errorMsg = "A bond is not connected to 2 atoms.";
                 return;
             }
 
@@ -126,6 +129,7 @@ let MISGenerator = {
             }
             if (oldPositions.length != this.atoms.length || bondsFound.length != this.bonds.length) {
                 this.state = -1;
+                this.errorMsg = "The molecule is disjoint.";
                 return;
             }
             if (this.bonds.length == 0) {
@@ -513,8 +517,9 @@ function timedStep() {
     }
     if (MISGenerator.state > 0) {
         timer = setTimeout(timedStep, 10);
-    }
-    if (MISGenerator.state == -2) {
+    } else if (MISGenerator.state == -1) {
+        postMessage(MISGenerator.errorMsg);
+    } else if (MISGenerator.state == -2) {
         postMessage(MISGenerator.bestScore);
     }
 }

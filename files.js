@@ -54,7 +54,7 @@ function loadFile() {
 }
 
 function exportImageSVG() {
-    if (Elements.atomError.hasError || Elements.bondError.hasError) {
+    if ((Elements.atomError.hasError || Elements.bondError.hasError) && !(Elements.atomError.soft || Elements.bondError.soft)) {
         return;
     }
     let svgFrag = "<svg xmlns=\"http://www.w3.org/2000/svg\" "
@@ -115,7 +115,7 @@ function exportImageSVG() {
 }
 
 function exportImagePNG() {
-    if (Elements.atomError.hasError || Elements.bondError.hasError) {
+    if ((Elements.atomError.hasError || Elements.bondError.hasError) && !(Elements.atomError.soft || Elements.bondError.soft)) {
         return;
     }
     let { xMin, yMin, xMax, yMax } = getAtomBoundingBox(true);

@@ -14,9 +14,10 @@ class ErrorDisplayer {
         this.soft = false;
     }
 
-    setError(msg, problematic = -1) {
-        if (!this.hasError) {
+    setError(msg, isSoft, problematic = -1) {
+        if (!this.hasError || (this.soft && !isSoft)) {
             this.error = msg;
+            this.soft = isSoft;
             this.problem = problematic;
         }
     }
