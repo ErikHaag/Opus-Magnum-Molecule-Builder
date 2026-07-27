@@ -118,6 +118,7 @@ function exportImageSVG() {
     let { xMin, yMin, xMax, yMax } = getAtomBoundingBox(true);
     const marginX = 2;
     const marginY = 10;
+    const paddingBottom = 4;
     if (Elements.useMISSelect.value == "above") {
         [xMin, xMax] = [Math.min(xMin, (xMin + xMax - misOutputWidth) / 2 - marginX), Math.max(xMax, (xMin + xMax + misOutputWidth) / 2 + marginX)];
         yMin -= 30 + marginY;
@@ -194,13 +195,15 @@ function exportImageSVG() {
         svgFrag += `\n<use href="#${bond.bondType}_bond" transform="translate(${(x1 + x2) / 2}, ${(y1 + y2) / 2}) rotate(${angle}) translate(-12, -5)" />`;
     }
     if (Elements.useMISSelect.value == "above") {
-        svgFrag += `\n<g transform=\"translate(${(xMin + xMax - misOutputWidth) / 2},${yMin + 30 + marginX})\">`;
+        svgFrag += `\n<g transform=\"translate(${(xMin + xMax - misOutputWidth) / 2},${yMin + 30 - paddingBottom})\">`;
+        svgFrag += `\n<rect x=\"${-marginX}\" y=\"${paddingBottom - 30}\" width=\"${misOutputWidth + 2 * marginX}\" height=\"${30 + marginX + paddingBottom}\" fill=\"white\" />`
         for (let p of Elements.misOutput.children) {
             svgFrag += "\n" + p.outerHTML.replaceAll(/\n\s*/g, "\n");
         }
         svgFrag += "\n</g>";
     } else if (Elements.useMISSelect.value == "below") {
-        svgFrag += `\n<g transform=\"translate(${(xMin + xMax - misOutputWidth) / 2},${yMax - marginX})\">`;
+        svgFrag += `\n<g transform=\"translate(${(xMin + xMax - misOutputWidth) / 2},${yMax - paddingBottom})\">`;
+        svgFrag += `\n<rect x=\"${-marginX}\" y=\"${paddingBottom - marginX - 30}\" width=\"${misOutputWidth + 2 * marginX}\" height=\"${30 + marginX + paddingBottom}\" fill=\"white\" />`
         for (let p of Elements.misOutput.children) {
             svgFrag += "\n" + p.outerHTML.replaceAll(/\n\s*/g, "\n");
         }
@@ -227,6 +230,7 @@ function exportImagePNG() {
     let { xMin, yMin, xMax, yMax } = getAtomBoundingBox(true);
     const marginX = 2;
     const marginY = 10;
+    const paddingBottom = 4;
     if (Elements.useMISSelect.value == "above") {
         [xMin, xMax] = [Math.min(xMin, (xMin + xMax - misOutputWidth) / 2 - marginX), Math.max(xMax, (xMin + xMax + misOutputWidth) / 2 + marginX)];
         yMin -= 30 + marginY;
@@ -319,7 +323,13 @@ function exportImagePNG() {
     }
     if (Elements.useMISSelect.value == "above") {
         let dx = (xMax - xMin - misOutputWidth) / 2;
-        let dy = 30 + marginX;
+        let dy = 30 - paddingBottom;
+        let rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        Elements.canvasSrc.appendChild(rect);
+        rect.setAttribute("x", dx - marginX);
+        rect.setAttribute("width", misOutputWidth + 2 * marginX);
+        rect.setAttribute("height", 30 + marginX + paddingBottom);
+        rect.setAttribute("fill", "white");
         for (let p of Elements.misOutput.children) {
             if (p.tagName == "use") {
                 let ref = document.querySelector(p.getAttribute("href"));
@@ -336,7 +346,14 @@ function exportImagePNG() {
         }
     } else if (Elements.useMISSelect.value == "below") {
         let dx = (xMax - xMin - misOutputWidth) / 2
-        let dy = yMax - yMin - marginX;
+        let dy = yMax - yMin - paddingBottom;
+        let rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        Elements.canvasSrc.appendChild(rect);
+        rect.setAttribute("x", dx - marginX);
+        rect.setAttribute("y", yMax - yMin - marginX - 30)
+        rect.setAttribute("width", misOutputWidth + 2 * marginX);
+        rect.setAttribute("height", 30 + marginX + paddingBottom);
+        rect.setAttribute("fill", "white");
         for (let p of Elements.misOutput.children) {
             if (p.tagName == "use") {
                 let ref = document.querySelector(p.getAttribute("href"));
@@ -363,29 +380,46 @@ function exportImagePNG() {
         let path = new Path2D();
         switch (action.tagName) {
             case "circle":
-                let cx = Number.parseFloat(action.getAttribute("cx") ?? "0");
-                let cy = Number.parseFloat(action.getAttribute("cy") ?? "0");
-                let r = Number.parseFloat(action.getAttribute("r") ?? "0");
-                path.arc(cx, cy, r, 0, 2 * Math.PI);
+                {
+                    let cx = Number.parseFloat(action.getAttribute("cx") ?? "0");
+                    let cy = Number.parseFloat(action.getAttribute("cy") ?? "0");
+                    let r = Number.parseFloat(action.getAttribute("r") ?? "0");
+                    path.arc(cx, cy, r, 0, 2 * Math.PI);
+                }
                 break;
             case "line":
-                let x1 = Number.parseFloat(action.getAttribute("x1") ?? "0");
-                let y1 = Number.parseFloat(action.getAttribute("y1") ?? "0");
-                let x2 = Number.parseFloat(action.getAttribute("x2") ?? "0");
-                let y2 = Number.parseFloat(action.getAttribute("y2") ?? "0");
-                path.moveTo(x1, y1);
-                path.lineTo(x2, y2);
+                {
+                    let x1 = Number.parseFloat(action.getAttribute("x1") ?? "0");
+                    let y1 = Number.parseFloat(action.getAttribute("y1") ?? "0");
+                    let x2 = Number.parseFloat(action.getAttribute("x2") ?? "0");
+                    let y2 = Number.parseFloat(action.getAttribute("y2") ?? "0");
+                    path.moveTo(x1, y1);
+                    path.lineTo(x2, y2);
+                }
                 break;
             case "path":
-                let d = action.getAttribute("d") ?? "";
-                path = new Path2D(d);
+                {
+                    let d = action.getAttribute("d") ?? "";
+                    path = new Path2D(d);
+                }
+                break;
+            case "rect":
+                {
+                    let x = Number.parseFloat(action.getAttribute("x") ?? "0");
+                    let y = Number.parseFloat(action.getAttribute("y") ?? "0");
+                    let w = Number.parseFloat(action.getAttribute("width") ?? "0");
+                    let h = Number.parseFloat(action.getAttribute("height") ?? "0");
+                    path.rect(x, y, w, h);
+                }
                 break;
             case "text":
-                let x = Number.parseFloat(action.getAttribute("x") ?? "0");
-                let y = Number.parseFloat(action.getAttribute("y") ?? "0");
-                ctx.fillStyle = "black";
-                ctx.font = "20px serif";
-                ctx.fillText(action.textContent, x, y);
+                {
+                    let x = Number.parseFloat(action.getAttribute("x") ?? "0");
+                    let y = Number.parseFloat(action.getAttribute("y") ?? "0");
+                    ctx.fillStyle = "black";
+                    ctx.font = "20px serif";
+                    ctx.fillText(action.textContent, x, y);
+                }
                 continue outer;
             default:
                 console.log(`unknown tag: "${action.tagName}", skipping!`);
