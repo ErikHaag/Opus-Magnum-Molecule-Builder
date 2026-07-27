@@ -1,3 +1,50 @@
+function updateExportUI() {
+    Elements.useMISSelect.parentElement.hidden = true;
+    Elements.pngScaleInput.parentElement.hidden = true;
+    switch (Elements.fileTypeSelect.value) {
+        case "txt":
+            break;
+        case "svg":
+            Elements.useMISSelect.parentElement.hidden = false;
+            if (Elements.misOutput.childElementCount == 0) {
+                Elements.useMISSelect.value = "none";
+                Elements.useMISSelect.disabled = true;
+            } else {
+                Elements.useMISSelect.disabled = false;
+            }
+            break;
+        case "png":
+            Elements.useMISSelect.parentElement.hidden = false;
+            if (Elements.misOutput.childElementCount == 0) {
+                Elements.useMISSelect.value = "none";
+                Elements.useMISSelect.disabled = true;
+            } else {
+                Elements.useMISSelect.disabled = false;
+            }
+            Elements.pngScaleInput.parentElement.hidden = false;
+            break;
+        default:
+            break;
+    }
+}
+
+function beginExport() {
+    switch (Elements.fileTypeSelect.value) {
+        case "txt":
+            saveFile();
+            break;
+        case "svg":
+            exportImageSVG();
+            break;
+        case "png":
+            exportImagePNG();
+            break;
+        default:
+            break;
+    }
+    Elements.exportDialog.close();
+}
+
 function saveFile() {
     let output = Globals.atomList.map((a) => {
         let [name, namespace] = a.atomType.split("__");
@@ -57,8 +104,27 @@ function exportImageSVG() {
     if ((Elements.atomError.hasError || Elements.bondError.hasError) && !(Elements.atomError.soft || Elements.bondError.soft)) {
         return;
     }
+    let misOutputWidth = 0;
+    {
+        let misTransform = Elements.misOutput.getAttribute("transform");
+        Elements.misOutput.removeAttribute("transform");
+        let bounds = Elements.misOutput.getBoundingClientRect();
+        misOutputWidth = bounds.width;
+        Elements.misOutput.setAttribute("transform", misTransform);
+    }
+
+
     let svgFrag = "<svg xmlns=\"http://www.w3.org/2000/svg\" "
     let { xMin, yMin, xMax, yMax } = getAtomBoundingBox(true);
+    const marginX = 2;
+    const marginY = 10;
+    if (Elements.useMISSelect.value == "above") {
+        [xMin, xMax] = [Math.min(xMin, (xMin + xMax - misOutputWidth) / 2 - marginX), Math.max(xMax, (xMin + xMax + misOutputWidth) / 2 + marginX)];
+        yMin -= 30 + marginY;
+    } else if (Elements.useMISSelect.value == "below") {
+        [xMin, xMax] = [Math.min(xMin, (xMin + xMax - misOutputWidth) / 2 - marginX), Math.max(xMax, (xMin + xMax + misOutputWidth) / 2 + marginX)];
+        yMax += 30 + marginY;
+    }
     svgFrag += `viewBox="${xMin} ${yMin} ${xMax - xMin} ${yMax - yMin}" >\n<defs>`
     let atomsUsed = new Set();
     for (let atom of Globals.atomList) {
@@ -70,12 +136,31 @@ function exportImageSVG() {
     }
 
     for (let atomType of atomsUsed) {
-        svgFrag += "\n" + Elements.atomCollage.querySelector(`:scope #OMA_A_${atomType}`).outerHTML.replaceAll(/\n\s+/g, "\n");;
+        svgFrag += "\n" + Elements.atomCollage.querySelector(`:scope #OMA_A_${atomType}`).outerHTML.replaceAll(/\n\s*/g, "\n");
     }
     for (let bondType of bondsUsed) {
-        svgFrag += "\n" + Elements.bondCollage.querySelector(`:scope #${bondType}_bond`).outerHTML.replaceAll(/\n\s+/g, "\n");;
+        svgFrag += "\n" + Elements.bondCollage.querySelector(`:scope #${bondType}_bond`).outerHTML.replaceAll(/\n\s*/g, "\n");;
+    }
+    if (Elements.useMISSelect.value != "none") {
+        let drawnSymbols = document.getElementById("atomSymbols")
+        for (let atomType of atomsUsed) {
+            if (atomType == "repeat__opus_magnum") {
+                continue;
+            }
+            svgFrag += "\n" + drawnSymbols.querySelector(`:scope #OMA_S_${atomType}`).outerHTML.replaceAll(/\n\s*/g, "\n");
+        }
+        let drawnBonds = document.getElementById("drawnBonds")
+        for (let bondType of bondsUsed) {
+            if (bondType == "normal") {
+                continue;
+            }
+            svgFrag += "\n" + drawnBonds.querySelector(`:scope #${bondType}_bond_drawn`).outerHTML.replaceAll(/\n\s*/g, "\n");;
+        }
     }
     svgFrag += "\n</defs>";
+    if (Elements.useMISSelect.value != "none") {
+        svgFrag += "\n<style>text {font-family:serif; font-size:20px;}</style>";
+    }
     if (Globals.ghosts) {
         svgFrag += "\n<circle r=\"40\" fill=\"none\" stroke=\"#ddd\" stroke-width=\"3\" />"
         let [x, y] = Globals.repeatOffset.toXY();
@@ -108,6 +193,19 @@ function exportImageSVG() {
         let angle = 180 * (Math.atan2(y2 - y1, x2 - x1) / Math.PI);
         svgFrag += `\n<use href="#${bond.bondType}_bond" transform="translate(${(x1 + x2) / 2}, ${(y1 + y2) / 2}) rotate(${angle}) translate(-12, -5)" />`;
     }
+    if (Elements.useMISSelect.value == "above") {
+        svgFrag += `\n<g transform=\"translate(${(xMin + xMax - misOutputWidth) / 2},${yMin + 30 + marginX})\">`;
+        for (let p of Elements.misOutput.children) {
+            svgFrag += "\n" + p.outerHTML.replaceAll(/\n\s*/g, "\n");
+        }
+        svgFrag += "\n</g>";
+    } else if (Elements.useMISSelect.value == "below") {
+        svgFrag += `\n<g transform=\"translate(${(xMin + xMax - misOutputWidth) / 2},${yMax - marginX})\">`;
+        for (let p of Elements.misOutput.children) {
+            svgFrag += "\n" + p.outerHTML.replaceAll(/\n\s*/g, "\n");
+        }
+        svgFrag += "\n</g>";
+    }
     svgFrag += "\n</svg>";
     Elements.exportLink.setAttribute("download", "molecule.svg");
     Elements.exportLink.href = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgFrag);
@@ -118,12 +216,34 @@ function exportImagePNG() {
     if ((Elements.atomError.hasError || Elements.bondError.hasError) && !(Elements.atomError.soft || Elements.bondError.soft)) {
         return;
     }
+    let misOutputWidth = 0;
+    {
+        let misTransform = Elements.misOutput.getAttribute("transform");
+        Elements.misOutput.removeAttribute("transform");
+        let bounds = Elements.misOutput.getBoundingClientRect();
+        misOutputWidth = bounds.width;
+        Elements.misOutput.setAttribute("transform", misTransform);
+    }
     let { xMin, yMin, xMax, yMax } = getAtomBoundingBox(true);
+    const marginX = 2;
+    const marginY = 10;
+    if (Elements.useMISSelect.value == "above") {
+        [xMin, xMax] = [Math.min(xMin, (xMin + xMax - misOutputWidth) / 2 - marginX), Math.max(xMax, (xMin + xMax + misOutputWidth) / 2 + marginX)];
+        yMin -= 30 + marginY;
+    } else if (Elements.useMISSelect.value == "below") {
+        [xMin, xMax] = [Math.min(xMin, (xMin + xMax - misOutputWidth) / 2 - marginX), Math.max(xMax, (xMin + xMax + misOutputWidth) / 2 + marginX)];
+        yMax += 30 + marginY;
+    }
     Elements.canvasSrc.setAttribute("viewBox", `0 0 ${xMax - xMin} ${yMax - yMin}`);
     Elements.canvasSrc.setAttribute("width", xMax - xMin);
     Elements.canvasSrc.innerHTML = "";
-    Elements.canvas.width = Math.ceil(xMax - xMin);
-    Elements.canvas.height = Math.ceil(yMax - yMin);
+    let resolutionScale = Number.parseFloat(Elements.pngScaleInput.value);
+    if (Number.isNaN(resolutionScale) || resolutionScale <= 0) {
+        resolutionScale = 1;
+        Elements.pngScaleInput.value = "1";
+    }
+    Elements.canvas.width = Math.ceil(resolutionScale * (xMax - xMin));
+    Elements.canvas.height = Math.ceil(resolutionScale * (yMax - yMin));
     // src setup
     function cloneAndFlatten(root, transform) {
         for (let c of root.children) {
@@ -197,12 +317,49 @@ function exportImagePNG() {
 
         cloneAndFlatten(ref, `translate(${(x1 + x2) / 2}, ${(y1 + y2) / 2}) rotate(${angle}) translate(-12, -5)`);
     }
+    if (Elements.useMISSelect.value == "above") {
+        let dx = (xMax - xMin - misOutputWidth) / 2;
+        let dy = 30 + marginX;
+        for (let p of Elements.misOutput.children) {
+            if (p.tagName == "use") {
+                let ref = document.querySelector(p.getAttribute("href"));
+                if (!ref) {
+                    continue;
+                }
+                cloneAndFlatten(ref, `translate(${dx}, ${dy}) ` + p.getAttribute("transform"));
+            } else if (p.tagName == "text") {
+                let c = p.cloneNode(true);
+                Elements.canvasSrc.appendChild(c);
+                c.setAttribute("x", Number.parseFloat(p.getAttribute("x") ?? "0") + dx);
+                c.setAttribute("y", Number.parseFloat(p.getAttribute("y") ?? "0") + dy);
+            }
+        }
+    } else if (Elements.useMISSelect.value == "below") {
+        let dx = (xMax - xMin - misOutputWidth) / 2
+        let dy = yMax - yMin - marginX;
+        for (let p of Elements.misOutput.children) {
+            if (p.tagName == "use") {
+                let ref = document.querySelector(p.getAttribute("href"));
+                if (!ref) {
+                    continue;
+                }
+                cloneAndFlatten(ref, `translate(${dx}, ${dy}) ` + p.getAttribute("transform"));
+            } else if (p.tagName == "text") {
+                let c = p.cloneNode(true);
+                Elements.canvasSrc.appendChild(c);
+                c.setAttribute("x", Number.parseFloat(p.getAttribute("x") ?? "0") + dx);
+                c.setAttribute("y", Number.parseFloat(p.getAttribute("y") ?? "0") + dy);
+            }
+        }
+    }
     // canvas copying
     let ctx = Elements.canvas.getContext("2d");
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     outer: for (let action of Elements.canvasSrc.children) {
-        ctx.setTransform(action.getCTM());
+        ctx.setTransform(resolutionScale, 0, 0, resolutionScale, 0, 0);
+        let mat = action.getCTM();
+        ctx.transform(mat.a, mat.b, mat.c, mat.d, mat.e, mat.f);
         let path = new Path2D();
         switch (action.tagName) {
             case "circle":
@@ -223,6 +380,13 @@ function exportImagePNG() {
                 let d = action.getAttribute("d") ?? "";
                 path = new Path2D(d);
                 break;
+            case "text":
+                let x = Number.parseFloat(action.getAttribute("x") ?? "0");
+                let y = Number.parseFloat(action.getAttribute("y") ?? "0");
+                ctx.fillStyle = "black";
+                ctx.font = "20px serif";
+                ctx.fillText(action.textContent, x, y);
+                continue outer;
             default:
                 console.log(`unknown tag: "${action.tagName}", skipping!`);
                 continue outer;

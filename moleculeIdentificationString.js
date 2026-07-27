@@ -43,7 +43,6 @@ let MISGenerator = {
                             index: i,
                             delta: data.deltaMonomer
                         };
-                        continue;
                     }
                 } else if (end != undefined) {
                     break;
@@ -55,7 +54,6 @@ let MISGenerator = {
                             index: i,
                             delta: data.deltaMonomer
                         };
-                        continue;
                     }
                 }
             }
@@ -158,19 +156,19 @@ let MISGenerator = {
                 this.state = 1;
                 return;
             }
-            if (startBond.start.delta != 0 || startBond.end.delta != 0) {
-                this.substate++;
-                return;
-            }
-            let initialDirDelta = this.atoms[startBond.start.index].pos.copy();
+            let initialDirDelta = this.bonds[this.substate >> 1].start.copy();
             initialDirDelta.scale(-1n);
-            initialDirDelta.increment(this.atoms[startBond.end.index].pos);
+            initialDirDelta.increment(this.bonds[this.substate >> 1].end);
 
             let initialDir = HexIndex.offsets.findIndex((o) => o.equals(initialDirDelta));
             if (initialDir == -1) {
                 throw new Error("Unreachable");
             }
             const initialFromEnd = (this.substate & 1) != 0;
+            if ((initialFromEnd ? startBond.end.delta : startBond.start.delta) != 0) {
+                this.substate++;
+                return;
+            }
             if (initialFromEnd) {
                 initialDir += 3;
             }

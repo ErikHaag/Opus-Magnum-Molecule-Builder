@@ -135,18 +135,40 @@
                 <button id="moveSE" title="Move molecule down right"><img src="assets/translateArrow.svg" width="15"></button>
             </div>
             <hr />
-            <button id="save" title="Save this molecule as a text file">Save as text</button>
-            <a id="downloadText" download="molecule.txt" class="display: none;"></a>
-            <button id="exportPNG" title="Save this molecule as an PNG">Export as PNG</button>
-            <button id="exportSVG" title="Save this molecule as an SVG">Export as SVG</button>
-            <button id="generateName" title="Generate this molecule's name (warning: slow)">Generate name</button>
-            <a id="downloadImage" download="molecule.svg" class="display: none;"></a>
+            <button id="openExportDialog">Export as...</button>
+            <button id="generateName" title="Generate this molecule's name (warning: slow)">Generate name</button><br />
+            <p class="introvert" id="generateNameError"></p>
             <hr />
             <button id="load" title="Load a molecule from a text file">Load</button>
             <input id="loadInput" type="file" accept=".txt" />
             <br />
         </fieldset>
     </div>
+    
+    <dialog id="exportDialog" closedby="any">
+        <h1>Export</h1>
+        <label for="filetype">File type: </label>
+        <select id="filetype">
+            <option value="txt" selected>.txt</option>
+            <option value="svg">.svg</option>
+            <option value="png">.png</option>
+        </select><br />
+        <div>
+            <label for="useMIS">Show generated name: </label>
+            <select id="useMIS">
+                <option value="none" selected>Don't</option>
+                <option value="above">Above molecule</option>
+                <option value="below">Below molecule</option>
+            </select>
+        </div><br>
+        <div>
+            <label for="pngScale">Resolution scale: </label>
+            <input id="pngScale" type="number" min="1" max="10" value="1">
+        </div><hr/>
+        <button id="export">Export</button>
+        <a id="downloadText" download="molecule.txt" class="display: none;"></a>
+        <a id="downloadImage" download="molecule.svg" class="display: none;"></a>
+    </dialog>
     <!-- workaround to get sensible output from  getCTM() -->
     <div style="position: absolute; opacity: 0;">
         <canvas id="canvas"></canvas>

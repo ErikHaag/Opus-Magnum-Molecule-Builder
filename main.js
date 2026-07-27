@@ -22,14 +22,19 @@ class Elements {
         this.translateButtons = ["NE", "E", "SE", "SW", "W", "NW"].map((v) => document.getElementById(`move${v}`));
         this.mirrorButton = document.getElementById("mirror");
 
-        this.saveButton = document.getElementById("save");
-        this.saveLink = document.getElementById("downloadText");
-        this.exportPNGButton = document.getElementById("exportPNG");
-        this.exportSVGButton = document.getElementById("exportSVG");
+        this.openExportDialogButton = document.getElementById("openExportDialog");
         this.generateNameButton = document.getElementById("generateName");
-        this.exportLink = document.getElementById("downloadImage");
+        this.generateNameError = new ErrorDisplayer(document.getElementById("generateNameError"))
         this.loadButton = document.getElementById("load");
         this.fileInput = document.getElementById("loadInput");
+        
+        this.exportDialog = document.getElementById("exportDialog");
+        this.fileTypeSelect = document.getElementById("filetype");
+        this.useMISSelect = document.getElementById("useMIS");
+        this.pngScaleInput = document.getElementById("pngScale");
+        this.exportButton = document.getElementById("export");
+        this.saveLink = document.getElementById("downloadText");
+        this.exportLink = document.getElementById("downloadImage");
 
         this.canvas = document.getElementById("canvas");
         this.canvasSrc = document.getElementById("canvasSrc");
@@ -57,14 +62,18 @@ class Elements {
     static translateButtons;
     static mirrorButton;
 
-    static saveButton;
-    static saveLink;
-    static exportPNGButton;
-    static exportSVGButton;
+    static openExportDialogButton;
     static generateNameButton;
-    static exportLink;
     static loadButton;
     static fileInput;
+    
+    static exportDialog;
+    static fileTypeSelect;
+    static useMISSelect;
+    static pngScaleInput;
+    static exportButton;
+    static saveLink;
+    static exportLink;
 
     static canvas;
     static canvasSrc;
@@ -197,10 +206,16 @@ async function initialize() {
     Elements.mirrorButton.addEventListener("click", () => mirror());
 
     Elements.loadButton.addEventListener("click", () => loadFile());
-    Elements.saveButton.addEventListener("click", () => saveFile());
+    Elements.openExportDialogButton.addEventListener("click", () => {
+        updateExportUI();
+        Elements.exportDialog.showModal();
+});
+    Elements.fileTypeSelect.addEventListener("change", () => updateExportUI());
+    Elements.useMISSelect.addEventListener("change", () => updateExportUI());
+    Elements.exportButton.addEventListener("click", () => beginExport());
+
+
     Elements.generateNameButton.addEventListener("click", () => startNameGenerator())
-    Elements.exportPNGButton.addEventListener("click", () => exportImagePNG());
-    Elements.exportSVGButton.addEventListener("click", () => exportImageSVG());
 
     Globals.modified = true;
     displayUpdate();
@@ -458,12 +473,10 @@ function displayUpdate() {
 function updateUI() {
     Elements.atomError.update();
     Elements.bondError.update();
+    Elements.generateNameError.reset();
+    Elements.generateNameError.update();
 
-    let errored = Elements.atomError.hasError || Elements.bondError.hasError;
-    Elements.generateNameButton.disabled = !!(window.Worker) && errored;
-    let softErrored = errored && !(Elements.atomError.soft || Elements.bondError.soft)
-    Elements.exportPNGButton.disabled = softErrored;
-    Elements.exportSVGButton.disabled = softErrored;
+    Elements.generateNameButton.disabled = !!(window.Worker) && (Elements.atomError.hasError || Elements.bondError.hasError);
 }
 
 function polymerValidation() {
@@ -471,7 +484,6 @@ function polymerValidation() {
     if (Globals.atomList.length == 0) {
         Elements.atomError.setError("You must have least 1 atom on the board.", false);
     }
-
 
     Globals.repeatAtomIndex = Globals.atomList.findIndex((a) => a.atomType == "repeat__opus_magnum");
     if (Globals.repeatAtomIndex == -1) {
@@ -767,11 +779,14 @@ function getSetStateString() {
 
 function startNameGenerator() {
     if (window.Worker) {
+        Elements.generateNameError.reset();
+        Elements.generateNameError.update();
         if (!Globals.misWorker) {
             Globals.misWorker = new Worker("moleculeIdentificationString.js");
             Globals.misWorker.onmessage = (m) => {
-                if (typeof(m.data) == "string" ) {
-                    updateLabel([m.data]);
+                if (typeof (m.data) == "string") {
+                    Elements.generateNameError.setError(m.data, false);
+                    Elements.generateNameError.update();
                 } else if (m.data instanceof Array) {
                     updateLabel(m.data);
                 }
@@ -794,21 +809,20 @@ function updateLabel(data) {
             Elements.misOutput.appendChild(element);
             element.textContent = data[i];
             element.setAttribute("x", rightEdge);
-            element.setAttribute("y", 30);
             rightEdge += element.getBBox().width;
         } else if (data[i].type == "atom") {
             element = document.createElementNS("http://www.w3.org/2000/svg", "use");
             element.setAttribute("href", `#OMA_S_${data[i].atomType}`);
             Elements.misOutput.appendChild(element);
             let boundingBox = element.getBBox();
-            element.setAttribute("transform", `translate(${rightEdge}, 30) scale(0.5) translate(${1.5 - boundingBox.x},${-(boundingBox.y + boundingBox.height)})`)
+            element.setAttribute("transform", `translate(${rightEdge}, 0) scale(0.5) translate(${1.5 - boundingBox.x},${-(boundingBox.y + boundingBox.height)})`)
             rightEdge += boundingBox.width * 0.5 + 4;
         } else if (data[i].type == "bond") {
             element = document.createElementNS("http://www.w3.org/2000/svg", "use");
             element.setAttribute("href", `#${data[i].bondType}_bond_drawn`);
             Elements.misOutput.appendChild(element);
             let boundingBox = element.getBBox();
-            element.setAttribute("transform", `translate(${2 + rightEdge - boundingBox.x},20) scale(0.7) translate(0, -5)`)
+            element.setAttribute("transform", `translate(${2 + rightEdge - boundingBox.x},-10) scale(0.7) translate(0, -5)`)
             rightEdge += boundingBox.width * 0.7 + 5;
         } else {
             continue;
@@ -816,7 +830,7 @@ function updateLabel(data) {
     }
     let width = Elements.misOutput.getBBox().width;
     if (width != 0) {
-        Elements.misOutput.setAttribute("transform", `scale(${Math.min(490 / width, 1)})`);
+        Elements.misOutput.setAttribute("transform", `translate(0, 30) scale(${Math.min(490 / width, 1)})`);
     }
 }
 
