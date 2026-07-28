@@ -183,6 +183,7 @@ let MISGenerator = {
             }];
 
             let i = 0;
+            let examinedEdges = [];
             while (i < this.nameTree.length) {
                 if (this.nameTree.length > this.atoms.length) {
                     throw new Error("Unreachable");
@@ -193,10 +194,13 @@ let MISGenerator = {
                     let otherEnd = rootAtom.pos.copy();
                     otherEnd.increment(HexIndex.offsets[(offsetStart + j) % 6]);
                     let k = bondViaPositions(rootAtom.pos, otherEnd);
-                    if (k == -1) {
+                    let checkK = k <= -2 ? -2 - k : k;
+                    if (k == -1 || examinedEdges.includes(checkK)) {
                         this.nameTree[i].connections.push("nothing");
                         continue;
                     }
+                    examinedEdges.push(checkK);
+
                     if (k <= -2) {
                         k = -2 - k;
                     } else if (this.tree.has(k)) {
@@ -223,7 +227,7 @@ let MISGenerator = {
                         // hey wait a minute!
                         const connectionString = this.nameTree[i].connections[j];
                         if (connectionString.startsWith("bond:")) {
-                            bondsNoted.add(Number.parseInt(connectionString.substring(5,connectionString.indexOf(","))));
+                            bondsNoted.add(Number.parseInt(connectionString.substring(5, connectionString.indexOf(","))));
                         }
                     }
                 }
@@ -510,7 +514,7 @@ onmessage = async (m) => {
 function timedStep() {
     let startTime = performance.now();
     // execute in 1 second bursts
-    while (MISGenerator.state > 0 && (performance.now() - startTime) < 1000 ) {
+    while (MISGenerator.state > 0 && (performance.now() - startTime) < 1000) {
         MISGenerator.step();
     }
     if (MISGenerator.state > 0) {
