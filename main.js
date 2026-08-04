@@ -263,8 +263,9 @@ function atomInputUpdate(userUpdate = false) {
                 return s;
             }
             let g = r.groups;
+            let name = g.name.replaceAll(" ", "_");
             let namespace = g.namespace?.toLowerCase();
-            let [inferredNamespace, namespaceList] = inferNamespace(g.name);
+            let [inferredNamespace, namespaceList] = inferNamespace(name);
             if (namespace == undefined) {
                 if (inferredNamespace == null) {
                     if (namespaceList == null) {
@@ -279,7 +280,7 @@ function atomInputUpdate(userUpdate = false) {
                 Elements.atomError.setError(`The atom \"${namespace}:${g.name}\" is not catalogued, please check your spelling.`, false);
                 return s;
             }
-            return [namespace, g.name.toLowerCase(), BigInt(g.q), BigInt(g.r)];
+            return [namespace, name.toLowerCase(), BigInt(g.q), BigInt(g.r)];
         });
     if (userUpdate && autobonds.length) {
         let newBonds = [];
