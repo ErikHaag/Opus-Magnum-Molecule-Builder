@@ -6,7 +6,7 @@ function updateExportUI() {
             break;
         case "svg":
             Elements.useMISSelect.parentElement.hidden = false;
-            if (Elements.misOutput.childElementCount == 0) {
+            if (Globals.misDisplayed) {
                 Elements.useMISSelect.value = "none";
                 Elements.useMISSelect.disabled = true;
             } else {
@@ -15,7 +15,7 @@ function updateExportUI() {
             break;
         case "png":
             Elements.useMISSelect.parentElement.hidden = false;
-            if (Elements.misOutput.childElementCount == 0) {
+            if (Globals.misDisplayed) {
                 Elements.useMISSelect.value = "none";
                 Elements.useMISSelect.disabled = true;
             } else {
@@ -105,7 +105,7 @@ function exportImageSVG() {
         return;
     }
     let misOutputWidth = 0;
-    {
+    if (Globals.misDisplayed) {
         let misTransform = Elements.misOutput.getAttribute("transform");
         Elements.misOutput.removeAttribute("transform");
         let bounds = Elements.misOutput.getBoundingClientRect();
@@ -220,7 +220,7 @@ function exportImagePNG() {
         return;
     }
     let misOutputWidth = 0;
-    {
+    if (Globals.misDisplayed) {
         let misTransform = Elements.misOutput.getAttribute("transform");
         Elements.misOutput.removeAttribute("transform");
         let bounds = Elements.misOutput.getBoundingClientRect();

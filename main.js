@@ -98,6 +98,7 @@ class Globals {
 
     static canvasBlobURL;
     static misWorker = null;
+    static misDisplayed = false
 }
 
 document.addEventListener("DOMContentLoaded", initialize);
@@ -337,7 +338,7 @@ function inferNamespace(atomName) {
 }
 
 function bondInputUpdate() {
-    Elements.bondError.reset();
+    Elements.bondError.reset()
     let i = Elements.bondInput.value.toLowerCase()
         .split(/\n|\|/)
         .map((s) => s.replaceAll("_", " ").replaceAll(/ +/g, " "))
@@ -833,9 +834,11 @@ function updateLabel(data) {
     if (width != 0) {
         Elements.misOutput.setAttribute("transform", `translate(0, 30) scale(${Math.min(490 / width, 1)})`);
     }
+    Globals.misDisplayed = true;
 }
 
 function clearLabel() {
+    Globals.misDisplayed = false;
     for (let e of Array.from(Elements.misOutput.children)) {
         e.remove();
     }
