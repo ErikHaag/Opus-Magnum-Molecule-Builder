@@ -6,7 +6,7 @@ function updateExportUI() {
             break;
         case "svg":
             Elements.useMISSelect.parentElement.hidden = false;
-            if (Globals.misDisplayed) {
+            if (!Globals.misDisplayed) {
                 Elements.useMISSelect.value = "none";
                 Elements.useMISSelect.disabled = true;
             } else {
@@ -15,7 +15,7 @@ function updateExportUI() {
             break;
         case "png":
             Elements.useMISSelect.parentElement.hidden = false;
-            if (Globals.misDisplayed) {
+            if (!Globals.misDisplayed) {
                 Elements.useMISSelect.value = "none";
                 Elements.useMISSelect.disabled = true;
             } else {
@@ -374,6 +374,7 @@ function exportImagePNG() {
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     outer: for (let action of Elements.canvasSrc.children) {
+        ctx.restore()
         ctx.setTransform(resolutionScale, 0, 0, resolutionScale, 0, 0);
         let mat = action.getCTM();
         ctx.transform(mat.a, mat.b, mat.c, mat.d, mat.e, mat.f);
