@@ -843,3 +843,9 @@ function clearLabel() {
         e.remove();
     }
 }
+
+window.addEventListener("beforeunload", beforeUnloadHandler);
+
+function beforeUnloadHandler(e) {
+    e.preventDefault();
+}
