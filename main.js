@@ -118,11 +118,12 @@ async function initialize() {
         import("https://cdn.jsdelivr.net/gh/ErikHaag/Opus-Magnum-Assets/bases/atomBasesExpand.js"),
         import("https://cdn.jsdelivr.net/gh/ErikHaag/Opus-Magnum-Assets/combining/atomMerge.js")
     ]).then(async (v) => {
-        await Promise.all([
-            v[0].expandAtomSymbols(symbols, { mode: 3, allowOutlines: true }),
-            v[1].expandAtomBases(bases, { mode: 1 })
-        ]);
+        await v[0].loadAtomSymbols(symbols);
+        v[0].unpackAtomSymbols(symbols, { mode: 3, allowOutlines: true });
+        await v[1].loadAtomBases(bases);
+        v[1].unpackAtomBases(bases, { mode: 1 });
         v[2].atomMerge(Elements.atomCollage, symbols, bases, { mode: 1 });
+
         for (let e of Elements.atomCollage.children) {
             let namespaceStart = e.id.indexOf("__");
             let namespace = e.id.substring(namespaceStart + 2);
