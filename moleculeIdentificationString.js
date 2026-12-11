@@ -365,6 +365,13 @@ let MISGenerator = {
             }
             let scores = [
                 nameParts,
+                nameParts.reduce((accA, valA, i) => {
+                    if (valA.type != "atom" || valA.referenceId == -1) {
+                        return accA;
+                    }
+                    return accA + nameParts.slice(0, i).reduce((accB, valB) => accB + (valB.type == "reference" && valB.id == valA.referenceId) ? 1 : 0, 0);
+                }, 0),
+                (nameParts.findLast((v) => v.type == "atom" && v.referenceId != -1)?.referenceId) ?? 0,
                 nameParts.reduce(((acc, val) => {
                     let l = 0;
                     if (typeof (val) == "string") {
@@ -372,20 +379,10 @@ let MISGenerator = {
                     } else if (val.type == "atom" || val.type == "bond") {
                         l = 1;
                     } else if (val.type == "reference") {
-                        l = val.id.toString().length;
-                        if (val.delta != 0n) {
-                            l += 1 + val.delta.toString().length;
-                        }
+                        l = val.id.toString().length + Number(val.delta);
                     }
                     return acc + l;
                 }), 0),
-                (nameParts.findLast((v) => v.type == "atom" && v.referenceId != -1)?.referenceId) ?? 0,
-                nameParts.reduce((accA, valA, i) => {
-                    if (valA.type != "atom" || valA.referenceId == -1) {
-                        return accA;
-                    }
-                    return accA + nameParts.slice(0, i).reduce((accB, valB) => accB + (valB.type == "reference" && valB.id == valA.referenceId) ? 1 : 0, 0);
-                }, 0),
                 nameParts.reduce(((acc, val) => {
                     let l = "???";
                     if (typeof (val) == "string") {
@@ -395,10 +392,7 @@ let MISGenerator = {
                     } else if (val.type == "bond") {
                         l = this.bonds[val.id].bondType;
                     } else if (val.type == "reference") {
-                        l = val.id.toString();
-                        if (val.delta != 0n) {
-                            l += "," + val.delta.toString().length;
-                        }
+                        l = val.id.toString() + "'".repeat(Number(val.delta));
                     }
                     return acc + l;
                 }), "")
@@ -452,7 +446,7 @@ let MISGenerator = {
                     if (s.delta == 0n) {
                         return s.id.toString();
                     }
-                    return `${s.id},${s.delta}`;
+                    return s.id.toString() + "'".repeat(Number(s.delta));
                 }
                 return s;
             });
